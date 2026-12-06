@@ -59,6 +59,16 @@ if [[ -f "$icu_library" ]]; then
 else
     printf 'ICU library missing from %s\n' "$icu_dir"
 fi
+
+icu_dir="/home/container/bin/$runtime/shared/Microsoft.NETCore.App/11.0.0"
+
+if [[ ! -r "$icu_dir/libicuuc.so.79.1" ]]; then
+    printf 'Ferrite ICU library missing or unreadable in %s\n' "$icu_dir" >&2
+    exit 1
+fi
+
+export LD_LIBRARY_PATH="$icu_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+printf 'Added Ferrite ICU directory to the library search path: %s\n' "$icu_dir"
 # Diagnostic boot. Use W1's normal arguments without loading Carbon.
 if [[ "${FERRITE_VANILLA_TEST:-0}" == "1" ]]; then
     printf 'Starting Ferrite without Carbon for this boot\n'
