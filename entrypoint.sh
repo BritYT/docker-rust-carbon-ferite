@@ -46,6 +46,19 @@ fi
 
 printf 'Ferrite executable check passed for %s\n' "$server_binary"
 
+printf 'Looking for Ferrite ICU libraries\n'
+find /home/container -name 'libicu*.so*' -print
+
+icu_dir="/home/container/bin/$runtime"
+icu_library="$icu_dir/libicuuc.so.79.1"
+
+if [[ -f "$icu_library" ]]; then
+    printf 'Checking dependencies of %s\n' "$icu_library"
+    LD_LIBRARY_PATH="$icu_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+        ldd "$icu_library" || true
+else
+    printf 'ICU library missing from %s\n' "$icu_dir"
+fi
 # Diagnostic boot. Use W1's normal arguments without loading Carbon.
 if [[ "${FERRITE_VANILLA_TEST:-0}" == "1" ]]; then
     printf 'Starting Ferrite without Carbon for this boot\n'
