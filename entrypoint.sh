@@ -15,14 +15,14 @@ if [[ "${STEAMCMD_UPDATE_SERVER}" == "1" ]]; then
 	rm -rf /home/container/steamapps
 
 	if [[ "${VALIDATE_SERVER_FILES}" == "1" ]]; then
-		./steamcmd/steamcmd.sh +force_install_dir /home/container +login anonymous +app_update 258550 validate -beta staging +quit
+		./steamcmd/steamcmd.sh +force_install_dir /home/container +login anonymous +app_update 258550 validate -beta new-engine +quit
 	else
-		./steamcmd/steamcmd.sh +force_install_dir /home/container +login anonymous +app_update 258550 -beta staging +quit
+		./steamcmd/steamcmd.sh +force_install_dir /home/container +login anonymous +app_update 258550 -beta new-engine +quit
 	fi
 fi
 
 # Update carbon (uses carbon staging)
-curl -sSL "https://github.com/CarbonCommunity/Carbon/releases/download/rustbeta_staging_build/Carbon.Linux.Debug.tar.gz" | tar zx
+curl -sSL "https://github.com/CarbonCommunity/Carbon/releases/download/edge_3.0_build/Carbon.Linux.Debug.tar.gz" | tar zx
 
 # Copy harmony mod to fix the stdin
 mkdir -p HarmonyMods
