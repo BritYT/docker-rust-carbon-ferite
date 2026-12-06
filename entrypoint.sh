@@ -21,8 +21,17 @@ if [[ "${STEAMCMD_UPDATE_SERVER}" == "1" ]]; then
 	fi
 fi
 
-# Update carbon (uses carbon staging)
-curl -sSL "https://github.com/CarbonCommunity/Carbon/releases/download/edge_3.0_build/Carbon.Linux.Debug.tar.gz" | tar zx
+carbon_url="https://github.com/CarbonCommunity/Carbon/releases/download/edge_3.0_build/Carbon.Linux.Debug.Ferrite.tar.gz"
+carbon_archive="$(mktemp)" || exit 1
+
+if ! curl --fail --silent --show-error --location "$carbon_url" -o "$carbon_archive" \
+    || ! tar -xzf "$carbon_archive" -C /home/container; then
+    rm -f "$carbon_archive"
+    echo "Failed to install Carbon Ferrite" >&2
+    exit 1
+fi
+
+rm -f "$carbon_archive"
 
 # Copy harmony mod to fix the stdin
 mkdir -p HarmonyMods
