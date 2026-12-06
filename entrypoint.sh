@@ -1,51 +1,84 @@
 #!/bin/bash
 
-# Change Directory
+set -e
+set -o pipefail
+
 cd /home/container
 
-# Install steamdcmd
-mkdir -p ./steamcmd
-curl -sqL "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" | tar zxf - -C ./steamcmd/.
+# Update Rust only when enabled in the egg or server settings.
+if [[ "${STEAMCMD_UPDATE_SERVER:-0}" == "1" ]]; then
+    if [[ ! -x ./steamcmd/steamcmd.sh ]]; then
+        printf 'Installing SteamCMD\n'
+        mkdir -p ./steamcmd
+        curl --fail --silent --show-error --location \
+            'https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz' \
+            | tar -xzf - -C ./steamcmd
+    fi
 
-shopt -s nullglob # allow pattern matching failure to omit result instead of returning the pattern used
+    update_args=(258550 -beta new-engine)
+    if [[ "${VALIDATE_SERVER_FILES:-0}" == "1" ]]; then
+        update_args+=(validate)
+    fi
 
-# Update server
-
-if [[ "${STEAMCMD_UPDATE_SERVER}" == "1" ]]; then
-	rm -rf /home/container/steamapps
-
-	if [[ "${VALIDATE_SERVER_FILES}" == "1" ]]; then
-		./steamcmd/steamcmd.sh +force_install_dir /home/container +login anonymous +app_update 258550 validate -beta new-engine +quit
-	else
-		./steamcmd/steamcmd.sh +force_install_dir /home/container +login anonymous +app_update 258550 -beta new-engine +quit
-	fi
+    printf 'Updating Rust Dedicated Server from the new-engine branch\n'
+    ./steamcmd/steamcmd.sh \
+        +force_install_dir /home/container \
+        +login anonymous \
+        +app_update "${update_args[@]}" \
+        +quit
 fi
 
-carbon_url="https://github.com/CarbonCommunity/Carbon/releases/download/edge_3.0_build/Carbon.Linux.Debug.Ferrite.tar.gz"
-carbon_archive="$(mktemp)" || exit 1
+# Check the runtime binary before handing off to Rust or Carbon.
+case "$(uname -m)" in
+    x86_64|amd64) default_runtime=linux-x64 ;;
+    aarch64|arm64) default_runtime=linux-arm64 ;;
+    *) default_runtime="linux-$(uname -m)" ;;
+esac
 
-if ! curl --fail --silent --show-error --location "$carbon_url" -o "$carbon_archive" \
-    || ! tar -xzf "$carbon_archive" -C /home/container; then
-    rm -f "$carbon_archive"
-    echo "Failed to install Carbon Ferrite" >&2
+runtime="${FERRITE_RUNTIME:-$default_runtime}"
+server_binary="/home/container/bin/$runtime/RustDedicated"
+
+if [[ ! -x "$server_binary" ]]; then
+    printf 'Ferrite executable is missing or non-executable at %s\n' \
+        "$server_binary" >&2
     exit 1
 fi
 
-rm -f "$carbon_archive"
+printf 'Ferrite executable check passed for %s\n' "$server_binary"
 
-# Copy harmony mod to fix the stdin
-mkdir -p HarmonyMods
-cp /LinuxStdinSupport.dll ./HarmonyMods/LinuxStdinSupport.dll
-
-
-# Hijack carbon's startup command so we can inject our own script
-sed -i "10c\
-source ./start_server.sh
-" carbon.sh
-if [[ "${USING_ORIGINAL_START_SERVER_SCRIPT}" == "1" ]]; then
-	cp /start_server.sh ./start_server.sh
+# Diagnostic boot. Use W1's normal arguments without loading Carbon.
+if [[ "${FERRITE_VANILLA_TEST:-0}" == "1" ]]; then
+    printf 'Starting Ferrite without Carbon for this boot\n'
+    exec env -u LD_PRELOAD /bin/bash /start_server.sh
 fi
 
-# Run server
-chmod +x ./carbon.sh
-./carbon.sh
+# Install the Carbon build made for Ferrite.
+carbon_url='https://github.com/CarbonCommunity/Carbon/releases/download/edge_3.0_build/Carbon.Linux.Debug.Ferrite.tar.gz'
+carbon_archive="$(mktemp)"
+trap 'rm -f -- "$carbon_archive"' EXIT
+
+printf 'Installing Carbon Ferrite\n'
+curl --fail --silent --show-error --location "$carbon_url" \
+    --output "$carbon_archive"
+tar -xzf "$carbon_archive" -C /home/container
+
+rm -f -- "$carbon_archive"
+trap - EXIT
+
+# Install the existing stdin patch.
+mkdir -p ./HarmonyMods
+cp /LinuxStdinSupport.dll ./HarmonyMods/LinuxStdinSupport.dll
+
+# Use the image's launcher by default. Set this to 0 to use a custom launcher.
+if [[ "${USING_ORIGINAL_START_SERVER_SCRIPT:-1}" == "1" ]]; then
+    cp /start_server.sh ./start_server.sh
+fi
+
+if [[ ! -r ./start_server.sh || ! -f ./carbon.sh ]]; then
+    printf 'Carbon startup requires carbon.sh and start_server.sh\n' >&2
+    exit 1
+fi
+
+# Preserve Carbon's environment setup and hand off to the W1 launcher.
+sed -i '10c\source ./start_server.sh' ./carbon.sh
+exec /bin/bash ./carbon.sh
