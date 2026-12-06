@@ -27,4 +27,4 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ghcr.io/xxturnerlp/docker-rust-carbon-ferite:latest
+            ghcr.io/brityt/docker-rust-carbon-ferite:latest
