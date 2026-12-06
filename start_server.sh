@@ -30,3 +30,9 @@ if [ $? -eq 0 ]; then
 else
 	printf "### Log ended. Server crashed with exit code '$?' @ $(date +%Y-%m-%d_%H:%M:%S)" | ts '[%Y-%m-%d %H:%M:%.S]' | tee -a ./logs/${SERVER_STARTED_AT}.log
 fi
+
+
+rust_exit=${PIPESTATUS[0]}
+printf 'RustDedicated exited with code %s\n' "$rust_exit" \
+    | tee -a "./logs/${SERVER_STARTED_AT}.log"
+exit "$rust_exit"
