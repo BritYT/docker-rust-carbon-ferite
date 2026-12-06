@@ -31,6 +31,12 @@ else
 	printf "### Log ended. Server crashed with exit code '$?' @ $(date +%Y-%m-%d_%H:%M:%S)" | ts '[%Y-%m-%d %H:%M:%.S]' | tee -a ./logs/${SERVER_STARTED_AT}.log
 fi
 
+cd /home/container
+runtime=${FERRITE_RUNTIME:-linux-x64}
+target="./bin/$runtime/RustDedicated"
+printf 'Runtime: %s\nTarget: %s\n' "$runtime" "$target"
+ls -ld ./bin "./bin/$runtime" "$target"
+test -x "$target" && echo "Executable: yes" || echo "Executable: no"
 
 rust_exit=${PIPESTATUS[0]}
 printf 'RustDedicated exited with code %s\n' "$rust_exit" \
