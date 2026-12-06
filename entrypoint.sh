@@ -67,6 +67,15 @@ if [[ ! -r "$icu_dir/libicuuc.so.79.1" ]]; then
     exit 1
 fi
 
+printf '\n--- ICU dependency check ---\n'
+ldd --version | head -n 1 || true
+
+for library in libicudata.so.79.1 libicuuc.so.79.1 libicui18n.so.79.1; do
+    printf '\n--- %s ---\n' "$library"
+    ls -l "$icu_dir/$library" || true
+    ldd "$icu_dir/$library" 2>&1 || true
+done
+
 export LD_LIBRARY_PATH="$icu_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 printf 'Added Ferrite ICU directory to the library search path: %s\n' "$icu_dir"
 # Diagnostic boot. Use W1's normal arguments without loading Carbon.
