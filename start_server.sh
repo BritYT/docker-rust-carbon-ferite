@@ -8,6 +8,25 @@ mv ./logs/*.log logs/archive
 
 SERVER_STARTED_AT=$(date +%Y-%m-%d_%H:%M:%S)
 
+runtime="${FERRITE_RUNTIME:-linux-x64}"
+target="/home/container/bin/$runtime/RustDedicated"
+
+printf 'Ferrite runtime: %s\nFerrite executable: %s\n' "$runtime" "$target"
+id
+ls -ld /home/container/bin "/home/container/bin/$runtime" "$target"
+
+if [[ ! -f "$target" ]]; then
+    printf 'Ferrite executable is missing at the selected path\n'
+    exit 1
+fi
+
+if [[ ! -x "$target" ]]; then
+    printf 'Ferrite executable cannot be run by the container user\n'
+    exit 1
+fi
+
+printf 'Ferrite executable check passed\n'
+
 ./RustDedicated -logFile - -batchmode \
 	+server.port ${SERVER_PORT} \
     $( [ -n "${QUERY_PORT}" ] && printf "+server.queryport ${QUERY_PORT}" ) \
